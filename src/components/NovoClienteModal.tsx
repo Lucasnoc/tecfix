@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
+import { formatPhone } from '../utils/phoneFormatter';
+import { formatOnlyLetters } from '../utils/formatters';
 
 interface ViaCEPResponse {
   cep: string;
@@ -153,7 +155,7 @@ export default function NovoClienteModal({ isOpen, onClose, onSubmit }: NovoClie
               type="text"
               required
               value={nome}
-              onChange={(e) => setNome(e.target.value)}
+              onChange={(e) => setNome(formatOnlyLetters(e.target.value))}
               placeholder="Ex: João Silva"
               className="bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none transition-all"
             />
@@ -181,7 +183,8 @@ export default function NovoClienteModal({ isOpen, onClose, onSubmit }: NovoClie
                 type="text"
                 required
                 value={telefone}
-                onChange={(e) => setTelefone(e.target.value)}
+                onChange={(e) => setTelefone(formatPhone(e.target.value))}
+                maxLength={15}
                 placeholder="(00) 00000-0000"
                 className="bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none transition-all"
               />
@@ -217,7 +220,7 @@ export default function NovoClienteModal({ isOpen, onClose, onSubmit }: NovoClie
                 type="text"
                 required
                 value={estado}
-                onChange={(e) => setEstado(e.target.value)}
+                onChange={(e) => setEstado(formatOnlyLetters(e.target.value).toUpperCase().slice(0, 2))}
                 placeholder="UF"
                 className="bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none transition-all"
               />
@@ -233,7 +236,7 @@ export default function NovoClienteModal({ isOpen, onClose, onSubmit }: NovoClie
                 type="text"
                 required
                 value={cidade}
-                onChange={(e) => setCidade(e.target.value)}
+                onChange={(e) => setCidade(formatOnlyLetters(e.target.value))}
                 placeholder="Cidade"
                 className="bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none transition-all"
               />
@@ -246,7 +249,7 @@ export default function NovoClienteModal({ isOpen, onClose, onSubmit }: NovoClie
                 type="text"
                 required
                 value={bairro}
-                onChange={(e) => setBairro(e.target.value)}
+                onChange={(e) => setBairro(formatOnlyLetters(e.target.value))}
                 placeholder="Bairro"
                 className="bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none transition-all"
               />

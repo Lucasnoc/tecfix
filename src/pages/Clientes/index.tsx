@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, MapPin, ChevronLeft, ChevronRight, Filter, Pencil, Trash2, X, Loader2 } from 'lucide-react';
+import { Plus, MapPin, Filter, Pencil, Trash2, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import NovoClienteModal from '../../components/NovoClienteModal';
 import { supabase } from '../../supabaseClient';
+import { registerLog } from '../../utils/auditLogger';
+import { formatPhone } from '../../utils/phoneFormatter';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '../../components/ui/pagination';
 
 interface Cliente {
   id: string;
@@ -19,7 +22,7 @@ export default function Clientes() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   const [filterInput, setFilterInput] = useState({ nome: '', email: '', telefone: '', cidade: '' });
   const [appliedFilter, setAppliedFilter] = useState({ nome: '', email: '', telefone: '', cidade: '' });
@@ -37,10 +40,14 @@ export default function Clientes() {
   const fetchClientes = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('clientes')
-        .select('*')
-        .order('created_at', { ascending: false });
+      let query = supabase.from('clientes').select('*').order('created_at', { ascending: false });
+
+      if (appliedFilter.nome) query = query.ilike('nome', `%${appliedFilter.nome}%`);
+      if (appliedFilter.email) query = query.ilike('email', `%${appliedFilter.email}%`);
+      if (appliedFilter.telefone) query = query.ilike('telefone', `%${appliedFilter.telefone}%`);
+      if (appliedFilter.cidade) query = query.ilike('endereco', `%${appliedFilter.cidade}%`);
+
+      const { data, error } = await query;
 
       if (error) {
         toast.error(error.message);
@@ -57,32 +64,16 @@ export default function Clientes() {
 
   useEffect(() => {
     fetchClientes();
-  }, []);
+  }, [appliedFilter]);
 
   const formatShortId = (id: string, prefix: 'OS' | 'CLI') => {
     if (!id) return '';
     return `${prefix}-${id.slice(0, 4).toUpperCase()}`;
   };
 
-  const filteredClientes = clientes.filter((cliente) => {
-    if (appliedFilter.nome && !cliente.nome.toLowerCase().includes(appliedFilter.nome.toLowerCase())) {
-      return false;
-    }
-    if (appliedFilter.email && !cliente.email.toLowerCase().includes(appliedFilter.email.toLowerCase())) {
-      return false;
-    }
-    if (appliedFilter.telefone && !cliente.telefone.includes(appliedFilter.telefone)) {
-      return false;
-    }
-    if (appliedFilter.cidade && !cliente.endereco.toLowerCase().includes(appliedFilter.cidade.toLowerCase())) {
-      return false;
-    }
-    return true;
-  });
-
-  const totalItems = filteredClientes.length;
+  const totalItems = clientes.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const paginatedItems = filteredClientes.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const paginatedItems = clientes.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   const emptyRowsCount = itemsPerPage - paginatedItems.length;
 
   const formatDate = (dateString: string) => {
@@ -113,7 +104,7 @@ export default function Clientes() {
   }) => {
     try {
       const endereco = `${data.logradouro}, ${data.bairro} - ${data.cidade}/${data.estado}`;
-      const { error } = await supabase
+      const { data: insertedData, error } = await supabase
         .from('clientes')
         .insert([
           {
@@ -122,11 +113,16 @@ export default function Clientes() {
             telefone: data.telefone,
             endereco
           }
-        ]);
+        ])
+        .select();
 
       if (error) {
         toast.error(error.message);
         return;
+      }
+
+      if (insertedData && insertedData.length > 0) {
+        registerLog('CLIENTE', 'Criação', insertedData[0].id, insertedData[0].nome);
       }
 
       setIsModalOpen(false);
@@ -144,6 +140,7 @@ export default function Clientes() {
 
   const handleDeleteConfirm = async () => {
     if (itemToDelete) {
+      const clienteObj = clientes.find((c) => c.id === itemToDelete);
       try {
         const { error } = await supabase
           .from('clientes')
@@ -153,6 +150,10 @@ export default function Clientes() {
         if (error) {
           toast.error(error.message);
           return;
+        }
+
+        if (clienteObj) {
+          await registerLog('CLIENTE', 'Exclusão', itemToDelete, clienteObj.nome);
         }
 
         setClientes((prev) => prev.filter((item) => item.id !== itemToDelete));
@@ -194,6 +195,8 @@ export default function Clientes() {
         return;
       }
 
+      registerLog('CLIENTE', 'Modificação', clienteToEdit.id, editNome);
+
       setClientes((prev) =>
         prev.map((item) =>
           item.id === clienteToEdit.id
@@ -221,7 +224,7 @@ export default function Clientes() {
         <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
           Clientes
         </h1>
-        <p className="text-sm text-gray-555 dark:text-gray-400 mt-1">
+        <p className="text-sm text-gray-550 dark:text-gray-400 mt-1">
           Gerencie os clientes cadastrados no sistema
         </p>
       </div>
@@ -303,7 +306,7 @@ export default function Clientes() {
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 onClick={handleClearFilters}
-                className="px-4 py-2 text-sm font-semibold text-gray-505 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-all duration-150"
+                className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-all duration-150"
               >
                 Limpar Filtros
               </button>
@@ -317,121 +320,171 @@ export default function Clientes() {
           </div>
         )}
       </div>
-
-      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="bg-gray-50 dark:bg-zinc-800/50 border-b border-gray-200 dark:border-zinc-800">
+      <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl overflow-x-auto w-full hidden md:block">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="bg-gray-50 dark:bg-zinc-800/50 border-b border-gray-200 dark:border-zinc-800">
+            <tr>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Nome</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Contato</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Endereço</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Data de Cadastro</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200 dark:divide-zinc-800">
+            {isLoading ? (
               <tr>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Nome</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Contato</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Endereço</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Data de Cadastro</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400 text-right">Ações</th>
+                <td colSpan={5} className="px-6 py-20 text-center">
+                  <div className="flex justify-center items-center gap-2 text-gray-500">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#f05451]" />
+                    <span>Carregando clientes...</span>
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-zinc-800">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-20 text-center">
-                    <div className="flex justify-center items-center gap-2 text-gray-500">
-                      <Loader2 className="w-6 h-6 animate-spin text-[#f05451]" />
-                      <span>Carregando clientes...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                <>
-                  {paginatedItems.map((cliente) => (
-                    <tr key={cliente.id} className="hover:bg-gray-50 dark:hover:bg-zinc-900/50 transition-colors duration-150 border-b border-gray-200 dark:border-zinc-800">
-                      <td className="px-6 py-4 font-semibold text-gray-900 dark:text-white">
-                        <div>
-                          <div className="text-gray-900 dark:text-white">{cliente.nome}</div>
-                          <div className="text-xs text-gray-400 dark:text-gray-555">{formatShortId(cliente.id, 'CLI')}</div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-gray-955 dark:text-zinc-200">{cliente.email}</div>
-                        <div className="text-xs text-gray-400 dark:text-gray-550">{cliente.telefone}</div>
-                      </td>
-                      <td className="px-6 py-4 text-gray-550 dark:text-gray-400 max-w-[280px] truncate" title={cliente.endereco}>
-                        <div className="flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                          <span className="truncate">{cliente.endereco}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-gray-555 dark:text-gray-400">{formatDate(cliente.created_at)}</td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-3">
-                          <button
-                            onClick={() => handleOpenEdit(cliente)}
-                            className="text-gray-550 hover:text-[#f05451] dark:text-gray-400 dark:hover:text-[#f05451] transition-colors"
-                          >
-                            <Pencil className="w-[18px] h-[18px]" />
-                          </button>
-                          <button
-                            onClick={() => handleOpenDelete(cliente.id)}
-                            className="text-gray-555 hover:text-red-650 dark:text-gray-400 dark:hover:text-red-500 transition-colors"
-                          >
-                            <Trash2 className="w-[18px] h-[18px]" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {paginatedItems.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="px-6 py-10 text-center text-gray-400 dark:text-gray-500">
-                        Nenhum cliente encontrado.
-                      </td>
-                    </tr>
-                  )}
-                  {emptyRowsCount > 0 && Array.from({ length: emptyRowsCount }).map((_, idx) => (
-                    <tr key={`empty-${idx}`} className="h-[73px] border-b border-gray-200/50 dark:border-zinc-800/50">
-                      <td colSpan={5} className="px-6 py-4">&nbsp;</td>
-                    </tr>
-                  ))}
-                </>
-              )}
-            </tbody>
-          </table>
-        </div>
+            ) : (
+              <>
+                {paginatedItems.map((cliente) => (
+                  <tr key={cliente.id} className="hover:bg-gray-50 dark:hover:bg-zinc-900/50 transition-colors duration-150 border-b border-gray-200 dark:border-zinc-800">
+                    <td className="px-6 py-4 font-semibold text-gray-900 dark:text-white">
+                      <div>
+                        <div className="text-gray-900 dark:text-white">{cliente.nome}</div>
+                        <div className="text-xs text-gray-400 dark:text-gray-500">{formatShortId(cliente.id, 'CLI')}</div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="text-gray-900 dark:text-zinc-200">{cliente.email}</div>
+                      <div className="text-xs text-gray-400 dark:text-gray-500">{cliente.telefone}</div>
+                    </td>
+                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400 max-w-[280px] truncate" title={cliente.endereco}>
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                        <span className="truncate">{cliente.endereco}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400">{formatDate(cliente.created_at)}</td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-3">
+                        <button
+                          onClick={() => handleOpenEdit(cliente)}
+                          className="flex items-center justify-center p-2 rounded-md border border-gray-600 text-gray-600 dark:border-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+                        >
+                          <Pencil className="w-[18px] h-[18px]" />
+                        </button>
+                        <button
+                          onClick={() => handleOpenDelete(cliente.id)}
+                          className="flex items-center justify-center p-2 rounded-md border border-[#f05451] text-[#f05451] hover:bg-[#f05451] hover:text-white transition-colors"
+                        >
+                          <Trash2 className="w-[18px] h-[18px]" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {paginatedItems.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-10 text-center text-gray-400 dark:text-gray-500">
+                      Nenhum cliente encontrado.
+                    </td>
+                  </tr>
+                )}
+              </>
+            )}
+          </tbody>
+        </table>
       </div>
 
-      <div className="flex items-center justify-between gap-4 pt-2">
-        <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
+      <div className="grid grid-cols-1 gap-4 md:hidden">
+        {isLoading ? (
+          <div className="flex justify-center items-center gap-2 text-gray-500 py-20">
+            <Loader2 className="w-6 h-6 animate-spin text-[#f05451]" />
+            <span>Carregando clientes...</span>
+          </div>
+        ) : (
+          <>
+            {paginatedItems.map((cliente) => (
+              <div key={cliente.id} className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 flex flex-col gap-3 shadow-sm">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <div className="font-semibold text-gray-900 dark:text-white">{cliente.nome}</div>
+                    <div className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{formatShortId(cliente.id, 'CLI')}</div>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1 text-sm text-gray-600 dark:text-gray-400">
+                  <div>{cliente.email}</div>
+                  <div>{cliente.telefone}</div>
+                </div>
+                <div className="line-clamp-2 text-xs text-gray-500">
+                  {cliente.endereco}
+                </div>
+                <hr className="border-gray-100 dark:border-zinc-800" />
+                <div className="flex justify-end gap-3 mt-2">
+                  <button
+                    onClick={() => handleOpenEdit(cliente)}
+                    className="flex items-center justify-center p-2 rounded-md border border-gray-600 text-gray-600 dark:border-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    <Pencil className="w-[18px] h-[18px]" />
+                  </button>
+                  <button
+                    onClick={() => handleOpenDelete(cliente.id)}
+                    className="flex items-center justify-center p-2 rounded-md border border-[#f05451] text-[#f05451] hover:bg-[#f05451] hover:text-white transition-colors"
+                  >
+                    <Trash2 className="w-[18px] h-[18px]" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {paginatedItems.length === 0 && (
+              <div className="p-8 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl shadow-sm">
+                Nenhum cliente encontrado.
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center justify-between w-full py-4 gap-4">
+        <div className="flex-1 flex justify-center sm:justify-start text-sm text-gray-500 text-center sm:text-left">
           <span>
             Mostrando {totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} a {Math.min(currentPage * itemsPerPage, totalItems)} de {totalItems} resultados
           </span>
+        </div>
+        <div className="flex-1 flex justify-center">
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious 
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} 
+                  disabled={currentPage === 1} 
+                  className="cursor-pointer"
+                />
+              </PaginationItem>
+              <PaginationItem className="hidden sm:inline-flex">
+                <PaginationLink isActive>{currentPage}</PaginationLink>
+              </PaginationItem>
+              <PaginationItem>
+                <PaginationNext 
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} 
+                  disabled={currentPage === totalPages || totalPages === 0} 
+                  className="cursor-pointer"
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+        <div className="flex-1 flex justify-center sm:justify-end items-center gap-2 text-sm text-gray-500">
           <select
             value={itemsPerPage}
             onChange={(e) => {
               setItemsPerPage(Number(e.target.value));
               setCurrentPage(1);
             }}
-            className="bg-transparent border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-gray-300 rounded-md text-sm focus:ring-[#f05451] focus:border-[#f05451] ml-4 px-2 py-1 outline-none"
+            className="bg-transparent border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-gray-300 rounded-md text-sm focus:ring-[#f05451] focus:border-[#f05451] px-2 py-1 outline-none"
           >
             <option value={5} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">5 por página</option>
             <option value={10} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">10 por página</option>
             <option value={15} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">15 por página</option>
             <option value={30} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">30 por página</option>
           </select>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-            disabled={currentPage === 1}
-            className="flex items-center justify-center p-2 rounded-xl border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-gray-300 disabled:opacity-50 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors duration-150 bg-transparent"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-            disabled={currentPage === totalPages || totalPages === 0}
-            className="flex items-center justify-center p-2 rounded-xl border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-gray-300 disabled:opacity-50 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors duration-150 bg-transparent"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
         </div>
       </div>
 
@@ -470,7 +523,7 @@ export default function Clientes() {
                     type="text"
                     required
                     value={editNome}
-                    onChange={(e) => setEditNome(e.target.value)}
+                    onChange={(e) => setEditNome(formatOnlyLetters(e.target.value))}
                     className="w-full px-4 py-2.5 bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-[#f05451]"
                   />
                 </div>
@@ -496,7 +549,8 @@ export default function Clientes() {
                     type="text"
                     required
                     value={editTelefone}
-                    onChange={(e) => setEditTelefone(e.target.value)}
+                    onChange={(e) => setEditTelefone(formatPhone(e.target.value))}
+                    maxLength={15}
                     className="w-full px-4 py-2.5 bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-[#f05451]"
                   />
                 </div>
@@ -548,7 +602,7 @@ export default function Clientes() {
               </h2>
               <button 
                 onClick={() => setIsDeleteDialogOpen(false)} 
-                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-550 hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-555 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

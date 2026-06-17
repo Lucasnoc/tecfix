@@ -63,7 +63,8 @@ export default function NovaOSModal({ isOpen, onClose, onSubmit }: NovaOSModalPr
               <select
                 value={selectedClienteId}
                 onChange={(e) => setSelectedClienteId(e.target.value)}
-                className="w-full px-4 py-2.5 bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-[#f05451]"
+                disabled={clientesList.length === 0}
+                className="w-full px-4 py-2.5 bg-transparent border border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 text-gray-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-[#f05451] disabled:opacity-50"
               >
                 {clientesList.map((c) => (
                   <option key={c.id} value={c.id} className="bg-white dark:bg-zinc-900">
@@ -71,6 +72,11 @@ export default function NovaOSModal({ isOpen, onClose, onSubmit }: NovaOSModalPr
                   </option>
                 ))}
               </select>
+              {clientesList.length === 0 && (
+                <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-sm text-[#f05451] dark:text-red-400">
+                  Você deve adicionar clientes primeiro! Feche este modal e vá até a aba Clientes.
+                </div>
+              )}
             </div>
           </div>
         );
@@ -198,7 +204,8 @@ export default function NovaOSModal({ isOpen, onClose, onSubmit }: NovaOSModalPr
             {currentStep < 3 ? (
               <button
                 onClick={handleNext}
-                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#f05451] hover:bg-[#d94846] rounded-xl shadow-sm transition-all duration-200"
+                disabled={currentStep === 1 && (clientesList.length === 0 || !selectedClienteId)}
+                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#f05451] hover:bg-[#d94846] rounded-xl shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>Próximo</span>
                 <ChevronRight className="w-4 h-4" />

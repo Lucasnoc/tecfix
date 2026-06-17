@@ -168,19 +168,6 @@ export default function Dashboard() {
           );
         })}
       </div>
-
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="w-full lg:w-2/3 bg-white dark:bg-zinc-955 border border-gray-200 dark:border-zinc-800 rounded-xl p-6">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
-            Evolução do Faturamento (Últimos 6 meses)
-          </h2>
-          <div className="h-[300px] flex items-center justify-center border border-dashed border-gray-300 dark:border-zinc-700 rounded-lg bg-gray-50 dark:bg-zinc-900/50">
-            <span className="text-gray-500 dark:text-gray-400">
-              Área do Gráfico (Recharts)
-            </span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

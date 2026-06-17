@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Filter, Plus, ChevronLeft, ChevronRight, Pencil, Trash2, X, Loader2 } from 'lucide-react';
+import { Filter, Plus, Pencil, Trash2, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import NovaOSModal from '../../components/NovaOSModal';
 import { supabase } from '../../supabaseClient';
+import { registerLog } from '../../utils/auditLogger';
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '../../components/ui/pagination';
 
 interface OrdemServico {
   id: string;
@@ -12,15 +14,17 @@ interface OrdemServico {
   valor: number;
   status: 'Pendente' | 'Em Andamento' | 'Finalizada' | 'Cancelada';
   created_at: string;
+  clientes?: { nome: string };
 }
 
 export default function OrdensServico() {
   const [ordens, setOrdens] = useState<OrdemServico[]>([]);
+  const [clientes, setClientes] = useState<{ id: string; nome: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   const [filterInput, setFilterInput] = useState({ cliente: '', descricao: '', status: 'Todos', tempoPendente: 'Qualquer tempo' });
   const [appliedFilter, setAppliedFilter] = useState({ cliente: '', descricao: '', status: 'Todos', tempoPendente: 'Qualquer tempo' });
@@ -37,10 +41,22 @@ export default function OrdensServico() {
   const fetchOrdens = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('ordens_servico')
-        .select('*, clientes(nome)')
-        .order('created_at', { ascending: false });
+      let query = supabase.from('ordens_servico').select('*, clientes!inner(nome)').order('created_at', { ascending: false });
+
+      if (appliedFilter.cliente) query = query.ilike('clientes.nome', `%${appliedFilter.cliente}%`);
+      if (appliedFilter.descricao) query = query.ilike('descricao', `%${appliedFilter.descricao}%`);
+      if (appliedFilter.status !== 'Todos') query = query.eq('status', appliedFilter.status);
+
+      if (appliedFilter.tempoPendente !== 'Qualquer tempo') {
+        const dias = parseInt(appliedFilter.tempoPendente.replace(/\D/g, ''));
+        if (!isNaN(dias)) {
+          const dataLimite = new Date();
+          dataLimite.setDate(dataLimite.getDate() - dias);
+          query = query.lte('created_at', dataLimite.toISOString());
+        }
+      }
+
+      const { data, error } = await query;
 
       if (error) {
         toast.error(error.message);
@@ -54,7 +70,8 @@ export default function OrdensServico() {
         descricao: item.descricao,
         valor: item.valor,
         status: item.status,
-        created_at: item.created_at
+        created_at: item.created_at,
+        clientes: item.clientes
       }));
 
       setOrdens(formatted);
@@ -65,47 +82,33 @@ export default function OrdensServico() {
     }
   };
 
+  const fetchClientes = async () => {
+    try {
+      const { data } = await supabase.from('clientes').select('id, nome');
+      if (data) {
+        setClientes(data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    fetchClientes();
+  }, []);
+
   useEffect(() => {
     fetchOrdens();
-  }, []);
+  }, [appliedFilter]);
 
   const formatShortId = (id: string, prefix: 'OS' | 'CLI') => {
     if (!id) return '';
     return `${prefix}-${id.slice(0, 4).toUpperCase()}`;
   };
 
-  const getDaysDifference = (createdAt: string) => {
-    return Math.floor((new Date().getTime() - new Date(createdAt).getTime()) / (1000 * 3600 * 24));
-  };
-
-  const matchesTempoPendente = (createdAt: string, tempoFilter: string) => {
-    if (tempoFilter === 'Qualquer tempo') return true;
-    const match = tempoFilter.match(/\d+/);
-    if (!match) return true;
-    const requiredDays = parseInt(match[0], 10);
-    const daysDiff = getDaysDifference(createdAt);
-    return daysDiff > requiredDays;
-  };
-
-  const filteredOrdens = ordens.filter((os) => {
-    if (appliedFilter.cliente && !os.cliente_nome.toLowerCase().includes(appliedFilter.cliente.toLowerCase())) {
-      return false;
-    }
-    if (appliedFilter.descricao && !os.descricao.toLowerCase().includes(appliedFilter.descricao.toLowerCase())) {
-      return false;
-    }
-    if (appliedFilter.status !== 'Todos' && os.status !== appliedFilter.status) {
-      return false;
-    }
-    if (!matchesTempoPendente(os.created_at, appliedFilter.tempoPendente)) {
-      return false;
-    }
-    return true;
-  });
-
-  const totalItems = filteredOrdens.length;
+  const totalItems = ordens.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const paginatedItems = filteredOrdens.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const paginatedItems = ordens.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
   const emptyRowsCount = itemsPerPage - paginatedItems.length;
 
   const formatCurrency = (val: number) => {
@@ -129,8 +132,10 @@ export default function OrdensServico() {
   };
 
   const handleCreateOS = async (data: { cliente_id: string; descricao: string; valor: number }) => {
+    const clienteObj = clientes.find((c) => c.id === data.cliente_id);
+    const nomeDoCliente = clienteObj?.nome || 'Desconhecido';
     try {
-      const { error } = await supabase
+      const { data: insertedData, error } = await supabase
         .from('ordens_servico')
         .insert([
           {
@@ -139,11 +144,16 @@ export default function OrdensServico() {
             valor: data.valor,
             status: 'Pendente'
           }
-        ]);
+        ])
+        .select();
 
       if (error) {
         toast.error(error.message);
         return;
+      }
+
+      if (insertedData && insertedData.length > 0) {
+        registerLog('OS', 'Criação', insertedData[0].id, nomeDoCliente);
       }
 
       setIsModalOpen(false);
@@ -161,6 +171,7 @@ export default function OrdensServico() {
 
   const handleDeleteConfirm = async () => {
     if (itemToDelete) {
+      const itemToDeleteObj = ordens.find((item) => item.id === itemToDelete);
       try {
         const { error } = await supabase
           .from('ordens_servico')
@@ -170,6 +181,10 @@ export default function OrdensServico() {
         if (error) {
           toast.error(error.message);
           return;
+        }
+
+        if (itemToDeleteObj) {
+          await registerLog('OS', 'Exclusão', itemToDeleteObj.id, itemToDeleteObj.clientes?.nome || 'Desconhecido');
         }
 
         setOrdens((prev) => prev.filter((item) => item.id !== itemToDelete));
@@ -208,6 +223,8 @@ export default function OrdensServico() {
         toast.error(error.message);
         return;
       }
+
+      registerLog('OS', 'Modificação', osToEdit.id, osToEdit.clientes?.nome || 'Desconhecido');
 
       setOrdens((prev) =>
         prev.map((item) =>
@@ -378,116 +395,168 @@ export default function OrdensServico() {
         )}
       </div>
 
-      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="bg-gray-50 dark:bg-zinc-800/50 border-b border-gray-200 dark:border-zinc-800">
+      <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl overflow-x-auto w-full hidden md:block">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead className="bg-gray-50 dark:bg-zinc-800/50 border-b border-gray-200 dark:border-zinc-800">
+            <tr>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Cliente</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Descrição</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Valor</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Status</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Data de Criação</th>
+              <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200 dark:divide-zinc-800">
+            {isLoading ? (
               <tr>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Cliente</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Descrição</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Valor</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Status</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Data de Criação</th>
-                <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400 text-right">Ações</th>
+                <td colSpan={6} className="px-6 py-20 text-center">
+                  <div className="flex justify-center items-center gap-2 text-gray-500">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#f05451]" />
+                    <span>Carregando ordens...</span>
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-zinc-800">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-20 text-center">
-                    <div className="flex justify-center items-center gap-2 text-gray-500">
-                      <Loader2 className="w-6 h-6 animate-spin text-[#f05451]" />
-                      <span>Carregando ordens...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                <>
-                  {paginatedItems.map((os) => (
-                    <tr key={os.id} className="hover:bg-gray-50 dark:hover:bg-zinc-900/50 transition-colors duration-150 border-b border-gray-200 dark:border-zinc-800">
-                      <td className="px-6 py-4 font-semibold text-gray-900 dark:text-white">
-                        <div>
-                          <div className="text-gray-900 dark:text-white">{os.cliente_nome}</div>
-                          <div className="text-xs text-gray-400 dark:text-gray-500 font-normal">{formatShortId(os.id, 'OS')}</div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-gray-555 dark:text-gray-400 max-w-[240px] truncate" title={os.descricao}>
-                        {os.descricao}
-                      </td>
-                      <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{formatCurrency(os.valor)}</td>
-                      <td className="px-6 py-4">{getStatusBadge(os.status)}</td>
-                      <td className="px-6 py-4 text-gray-555 dark:text-gray-400">{formatDate(os.created_at)}</td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-3">
-                          <button
-                            onClick={() => handleOpenEdit(os)}
-                            className="text-gray-555 hover:text-[#f05451] dark:text-gray-400 dark:hover:text-[#f05451] transition-colors"
-                          >
-                            <Pencil className="w-[18px] h-[18px]" />
-                          </button>
-                          <button
-                            onClick={() => handleOpenDelete(os.id)}
-                            className="text-gray-555 hover:text-red-650 dark:text-gray-400 dark:hover:text-red-500 transition-colors"
-                          >
-                            <Trash2 className="w-[18px] h-[18px]" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {paginatedItems.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-6 py-10 text-center text-gray-400 dark:text-gray-500">
-                        Nenhuma ordem de serviço encontrada.
-                      </td>
-                    </tr>
-                  )}
-                  {emptyRowsCount > 0 && Array.from({ length: emptyRowsCount }).map((_, idx) => (
-                    <tr key={`empty-${idx}`} className="h-[73px] border-b border-gray-200/50 dark:border-zinc-800/50">
-                      <td colSpan={6} className="px-6 py-4">&nbsp;</td>
-                    </tr>
-                  ))}
-                </>
-              )}
-            </tbody>
-          </table>
-        </div>
+            ) : (
+              <>
+                {paginatedItems.map((os) => (
+                  <tr key={os.id} className="hover:bg-gray-50 dark:hover:bg-zinc-900/50 transition-colors duration-150 border-b border-gray-200 dark:border-zinc-800">
+                    <td className="px-6 py-4 font-semibold text-gray-900 dark:text-white">
+                      <div>
+                        <div className="text-gray-900 dark:text-white">{os.cliente_nome}</div>
+                        <div className="text-xs text-gray-400 dark:text-gray-500 font-normal">{formatShortId(os.id, 'OS')}</div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400 max-w-[240px] truncate" title={os.descricao}>
+                      {os.descricao}
+                    </td>
+                    <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{formatCurrency(os.valor)}</td>
+                    <td className="px-6 py-4">{getStatusBadge(os.status)}</td>
+                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400">{formatDate(os.created_at)}</td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-3">
+                        <button
+                          onClick={() => handleOpenEdit(os)}
+                          className="flex items-center justify-center p-2 rounded-md border border-gray-600 text-gray-600 dark:border-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+                        >
+                          <Pencil className="w-[18px] h-[18px]" />
+                        </button>
+                        <button
+                          onClick={() => handleOpenDelete(os.id)}
+                          className="flex items-center justify-center p-2 rounded-md border border-[#f05451] text-[#f05451] hover:bg-[#f05451] hover:text-white transition-colors"
+                        >
+                          <Trash2 className="w-[18px] h-[18px]" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {paginatedItems.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-10 text-center text-gray-400 dark:text-gray-500">
+                      Nenhuma ordem de serviço encontrada.
+                    </td>
+                  </tr>
+                )}
+              </>
+            )}
+          </tbody>
+        </table>
       </div>
 
-      <div className="flex items-center justify-between gap-4 pt-2">
-        <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
+      <div className="grid grid-cols-1 gap-4 md:hidden">
+        {isLoading ? (
+          <div className="flex justify-center items-center gap-2 text-gray-500 py-20">
+            <Loader2 className="w-6 h-6 animate-spin text-[#f05451]" />
+            <span>Carregando ordens...</span>
+          </div>
+        ) : (
+          <>
+            {paginatedItems.map((os) => (
+              <div key={os.id} className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl p-4 flex flex-col gap-3 shadow-sm">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <div className="font-semibold text-gray-900 dark:text-white">{os.cliente_nome}</div>
+                    <div className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{formatShortId(os.id, 'OS')}</div>
+                  </div>
+                  <div>{getStatusBadge(os.status)}</div>
+                </div>
+                <div className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2" title={os.descricao}>
+                  {os.descricao}
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(os.valor)}</span>
+                  <span className="text-xs text-gray-500">{formatDate(os.created_at)}</span>
+                </div>
+                <hr className="border-gray-100 dark:border-zinc-800" />
+                <div className="flex justify-end gap-4 mt-2">
+                  <button
+                    onClick={() => handleOpenEdit(os)}
+                    className="flex items-center justify-center p-2 rounded-md border border-gray-600 text-gray-600 dark:border-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    <Pencil className="w-[18px] h-[18px]" />
+                  </button>
+                  <button
+                    onClick={() => handleOpenDelete(os.id)}
+                    className="flex items-center justify-center p-2 rounded-md border border-[#f05451] text-[#f05451] hover:bg-[#f05451] hover:text-white transition-colors"
+                  >
+                    <Trash2 className="w-[18px] h-[18px]" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {paginatedItems.length === 0 && (
+              <div className="p-8 text-center text-gray-400 dark:text-gray-500 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl shadow-sm">
+                Nenhuma ordem de serviço encontrada.
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center justify-between w-full py-4 gap-4">
+        <div className="flex-1 flex justify-center sm:justify-start text-sm text-gray-500 text-center sm:text-left">
           <span>
             Mostrando {totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} a {Math.min(currentPage * itemsPerPage, totalItems)} de {totalItems} resultados
           </span>
+        </div>
+        <div className="flex-1 flex justify-center">
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious 
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} 
+                  disabled={currentPage === 1} 
+                  className="cursor-pointer"
+                />
+              </PaginationItem>
+              <PaginationItem className="hidden sm:inline-flex">
+                <PaginationLink isActive>{currentPage}</PaginationLink>
+              </PaginationItem>
+              <PaginationItem>
+                <PaginationNext 
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} 
+                  disabled={currentPage === totalPages || totalPages === 0} 
+                  className="cursor-pointer"
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+        <div className="flex-1 flex justify-center sm:justify-end items-center gap-2 text-sm text-gray-500">
           <select
             value={itemsPerPage}
             onChange={(e) => {
               setItemsPerPage(Number(e.target.value));
               setCurrentPage(1);
             }}
-            className="bg-transparent border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-gray-300 rounded-md text-sm focus:ring-[#f05451] focus:border-[#f05451] ml-4 px-2 py-1 outline-none"
+            className="bg-transparent border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-gray-300 rounded-md text-sm focus:ring-[#f05451] focus:border-[#f05451] px-2 py-1 outline-none"
           >
             <option value={5} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">5 por página</option>
             <option value={10} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">10 por página</option>
             <option value={15} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">15 por página</option>
             <option value={30} className="bg-white dark:bg-zinc-900 text-gray-900 dark:text-white">30 por página</option>
           </select>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-            disabled={currentPage === 1}
-            className="flex items-center justify-center p-2 rounded-xl border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-gray-300 disabled:opacity-50 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors duration-150 bg-transparent"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-            disabled={currentPage === totalPages || totalPages === 0}
-            className="flex items-center justify-center p-2 rounded-xl border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-gray-300 disabled:opacity-50 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors duration-150 bg-transparent"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
         </div>
       </div>
 
@@ -526,7 +595,7 @@ export default function OrdensServico() {
                     type="text"
                     disabled
                     value={osToEdit?.cliente_nome || ''}
-                    className="w-full px-4 py-2.5 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-gray-500 rounded-xl focus:outline-none cursor-not-allowed"
+                    className="w-full px-4 py-2.5 bg-gray-55 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-gray-500 rounded-xl focus:outline-none cursor-not-allowed"
                   />
                 </div>
 

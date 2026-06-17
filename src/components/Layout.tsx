@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Menu, 
-  X, 
-  Sun, 
-  Moon, 
-  LogOut, 
-  LayoutDashboard, 
-  ClipboardList, 
-  Users, 
-  Settings, 
-  LucideIcon 
+import {
+  Menu,
+  X,
+  Sun,
+  Moon,
+  LogOut,
+  LayoutDashboard,
+  ClipboardList,
+  Users,
+  Settings,
+  LucideIcon
 } from 'lucide-react';
 import logo2 from '../assets/logo2.png';
 import { supabase } from '../supabaseClient';
@@ -63,19 +63,19 @@ export default function Layout({ children, activeItem, onActiveItemChange }: Lay
   return (
     <div className="min-h-screen flex bg-gray-50 dark:bg-zinc-950 transition-colors duration-200 text-gray-900 dark:text-zinc-100">
       <div
-        className={`fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity duration-200 md:hidden ${
-          isMobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
+        className={`fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity duration-200 md:hidden ${isMobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
         onClick={() => setIsMobileOpen(false)}
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col w-64 bg-[#f05451] text-white transition-transform duration-300 md:translate-x-0 ${
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col w-64 bg-[#f05451] text-white transition-transform duration-300 md:translate-x-0 ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-black/5">
-          <img src={logo2} alt="TecFix" className="h-7 w-auto brightness-0 invert" />
+          <div className="flex items-center gap-3 px-2 shrink-0">
+            <img src={logo2} alt="TecFix" className="w-24 h-24 object-contain" />
+          </div>
           <button
             onClick={() => setIsMobileOpen(false)}
             className="p-1 rounded-lg hover:bg-black/10 md:hidden text-white"
@@ -95,11 +95,10 @@ export default function Layout({ children, activeItem, onActiveItemChange }: Lay
                   onActiveItemChange(item.id);
                   setIsMobileOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
-                  isActive
-                    ? 'bg-white/20 text-white font-semibold'
-                    : 'text-white/80 hover:text-white hover:bg-black/10'
-                }`}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${isActive
+                  ? 'bg-white/20 text-white font-semibold'
+                  : 'text-white/80 hover:text-white hover:bg-black/10'
+                  }`}
               >
                 <Icon className="w-4.5 h-4.5 text-white" />
                 <span>{item.name}</span>
