@@ -67,4 +67,7 @@ Durante o desenvolvimento, decisões arquiteturais importantes foram tomadas par
 * **Server-Side Filtering:** Filtros de pesquisa delegados ao Supabase, evitando o tráfego desnecessário de grandes arrays para o frontend.
 * **Row Level Security (RLS):** Regras de segurança configuradas diretamente no banco de dados do Supabase, garantindo que apenas usuários autenticados possam ler, inserir, atualizar ou deletar registros.
 * **Mobile-First & Layouts Híbridos:** Uso de técnicas avançadas de Tailwind para alternar a renderização de elementos dependendo do dispositivo (ex: `<table className="hidden md:table">` vs `<div className="md:hidden">` com Cards).
+<img width="344" height="712" alt="image" src="https://github.com/user-attachments/assets/ef2b900d-5933-4348-b10d-983224857327" />
+
+
 * **Normalização de Busca:** Consultas de texto no frontend ignoram acentuação e *case sensitivity* para melhorar a experiência do usuário.
