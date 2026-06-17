@@ -113,15 +113,15 @@ export default function NovaOSModal({ isOpen, onClose, onSubmit }: NovaOSModalPr
         return (
           <div className="space-y-4 bg-gray-50 dark:bg-zinc-900/50 p-4 rounded-xl border border-gray-200 dark:border-zinc-800 text-sm">
             <div>
-              <span className="block font-semibold text-gray-550 dark:text-gray-400">Cliente</span>
+              <span className="block font-semibold text-gray-500 dark:text-gray-400">Cliente</span>
               <span className="text-gray-900 dark:text-white font-medium">{selectedClienteNome}</span>
             </div>
             <div>
-              <span className="block font-semibold text-gray-550 dark:text-gray-400">Descrição</span>
+              <span className="block font-semibold text-gray-500 dark:text-gray-400">Descrição</span>
               <p className="text-gray-900 dark:text-white font-medium break-words">{descricao || '-'}</p>
             </div>
             <div>
-              <span className="block font-semibold text-gray-550 dark:text-gray-400">Valor</span>
+              <span className="block font-semibold text-gray-500 dark:text-gray-400">Valor</span>
               <span className="text-gray-900 dark:text-white font-medium">
                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(valor) || 0)}
               </span>
@@ -146,7 +146,7 @@ export default function NovaOSModal({ isOpen, onClose, onSubmit }: NovaOSModalPr
           </h2>
           <button 
             onClick={handleClose} 
-            className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-550 hover:text-gray-900 dark:hover:text-white transition-colors"
+            className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

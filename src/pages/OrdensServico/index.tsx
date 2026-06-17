@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Filter, Plus, Pencil, Trash2, X, Loader2 } from 'lucide-react';
+import { Filter, Plus, Pencil, Trash2, X, Loader2, CalendarIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import NovaOSModal from '../../components/NovaOSModal';
 import { supabase } from '../../supabaseClient';
 import { registerLog } from '../../utils/auditLogger';
+import { Calendar } from '../../components/ui/calendar';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '../../components/ui/pagination';
 
 interface OrdemServico {
@@ -28,6 +31,13 @@ export default function OrdensServico() {
 
   const [filterInput, setFilterInput] = useState({ cliente: '', descricao: '', status: 'Todos', tempoPendente: 'Qualquer tempo' });
   const [appliedFilter, setAppliedFilter] = useState({ cliente: '', descricao: '', status: 'Todos', tempoPendente: 'Qualquer tempo' });
+
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
+  const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
+  const [appliedDateFrom, setAppliedDateFrom] = useState<Date | undefined>(undefined);
+  const [appliedDateTo, setAppliedDateTo] = useState<Date | undefined>(undefined);
+  const [isDateFromOpen, setIsDateFromOpen] = useState(false);
+  const [isDateToOpen, setIsDateToOpen] = useState(false);
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
@@ -54,6 +64,17 @@ export default function OrdensServico() {
           dataLimite.setDate(dataLimite.getDate() - dias);
           query = query.lte('created_at', dataLimite.toISOString());
         }
+      }
+
+      if (appliedDateFrom) {
+        const from = new Date(appliedDateFrom);
+        from.setHours(0, 0, 0, 0);
+        query = query.gte('created_at', from.toISOString());
+      }
+      if (appliedDateTo) {
+        const to = new Date(appliedDateTo);
+        to.setHours(23, 59, 59, 999);
+        query = query.lte('created_at', to.toISOString());
       }
 
       const { data, error } = await query;
@@ -99,7 +120,7 @@ export default function OrdensServico() {
 
   useEffect(() => {
     fetchOrdens();
-  }, [appliedFilter]);
+  }, [appliedFilter, appliedDateFrom, appliedDateTo]);
 
   const formatShortId = (id: string, prefix: 'OS' | 'CLI') => {
     if (!id) return '';
@@ -121,6 +142,8 @@ export default function OrdensServico() {
 
   const handleApplyFilters = () => {
     setAppliedFilter(filterInput);
+    setAppliedDateFrom(dateFrom);
+    setAppliedDateTo(dateTo);
     setCurrentPage(1);
   };
 
@@ -128,6 +151,10 @@ export default function OrdensServico() {
     const cleared = { cliente: '', descricao: '', status: 'Todos', tempoPendente: 'Qualquer tempo' };
     setFilterInput(cleared);
     setAppliedFilter(cleared);
+    setDateFrom(undefined);
+    setDateTo(undefined);
+    setAppliedDateFrom(undefined);
+    setAppliedDateTo(undefined);
     setCurrentPage(1);
   };
 
@@ -278,10 +305,10 @@ export default function OrdensServico() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           Ordens de Serviço
         </h1>
-        <p className="text-sm text-gray-555 dark:text-gray-400 mt-1">
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           Gerencie e acompanhe os serviços cadastrados
         </p>
       </div>
@@ -316,7 +343,7 @@ export default function OrdensServico() {
                   value={filterInput.cliente}
                   onChange={(e) => setFilterInput({ ...filterInput, cliente: e.target.value })}
                   placeholder="Nome do cliente"
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
                 />
               </div>
 
@@ -329,7 +356,7 @@ export default function OrdensServico() {
                   value={filterInput.descricao}
                   onChange={(e) => setFilterInput({ ...filterInput, descricao: e.target.value })}
                   placeholder="Descrição do problema"
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
                 />
               </div>
 
@@ -347,7 +374,7 @@ export default function OrdensServico() {
                       tempoPendente: statusVal !== 'Todos' && statusVal !== 'Pendente' ? 'Qualquer tempo' : prev.tempoPendente
                     }));
                   }}
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
                 >
                   <option value="Todos">Todos</option>
                   <option value="Pendente">Pendente</option>
@@ -365,7 +392,7 @@ export default function OrdensServico() {
                   value={filterInput.tempoPendente}
                   disabled={filterInput.status !== 'Todos' && filterInput.status !== 'Pendente'}
                   onChange={(e) => setFilterInput((prev) => ({ ...prev, tempoPendente: e.target.value }))}
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <option value="Qualquer tempo">Qualquer tempo</option>
                   <option value="Mais de 5 dias">Mais de 5 dias</option>
@@ -377,10 +404,94 @@ export default function OrdensServico() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 block">
+                  Data Inicial
+                </label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => { setIsDateFromOpen((p) => !p); setIsDateToOpen(false); }}
+                    className="flex items-center gap-2 px-3 py-2 w-full bg-white dark:bg-zinc-950 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white rounded-lg focus:ring-[#f05451] focus:border-[#f05451] outline-none text-sm cursor-pointer transition-all text-left"
+                  >
+                    <CalendarIcon className="w-4 h-4 text-gray-400 shrink-0" />
+                    <span className={dateFrom ? 'text-gray-900 dark:text-white' : 'text-gray-400'}>
+                      {dateFrom ? format(dateFrom, 'dd/MM/yyyy') : 'Selecionar data'}
+                    </span>
+                    {dateFrom && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setDateFrom(undefined); }}
+                        className="ml-auto text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </button>
+                  {isDateFromOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsDateFromOpen(false)} />
+                      <div className="absolute left-0 top-full mt-1 z-50 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-2xl shadow-xl overflow-hidden">
+                        <Calendar
+                          mode="single"
+                          selected={dateFrom}
+                          onSelect={(d) => { setDateFrom(d); setIsDateFromOpen(false); }}
+                          locale={ptBR}
+                          disabled={dateTo ? { after: dateTo } : undefined}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5 block">
+                  Data Final
+                </label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => { setIsDateToOpen((p) => !p); setIsDateFromOpen(false); }}
+                    className="flex items-center gap-2 px-3 py-2 w-full bg-white dark:bg-zinc-950 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white rounded-lg focus:ring-[#f05451] focus:border-[#f05451] outline-none text-sm cursor-pointer transition-all text-left"
+                  >
+                    <CalendarIcon className="w-4 h-4 text-gray-400 shrink-0" />
+                    <span className={dateTo ? 'text-gray-900 dark:text-white' : 'text-gray-400'}>
+                      {dateTo ? format(dateTo, 'dd/MM/yyyy') : 'Selecionar data'}
+                    </span>
+                    {dateTo && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setDateTo(undefined); }}
+                        className="ml-auto text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </button>
+                  {isDateToOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsDateToOpen(false)} />
+                      <div className="absolute left-0 top-full mt-1 z-50 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-2xl shadow-xl overflow-hidden">
+                        <Calendar
+                          mode="single"
+                          selected={dateTo}
+                          onSelect={(d) => { setDateTo(d); setIsDateToOpen(false); }}
+                          locale={ptBR}
+                          disabled={dateFrom ? { before: dateFrom } : undefined}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 onClick={handleClearFilters}
-                className="px-4 py-2 text-sm font-semibold text-gray-555 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-all duration-150"
+                className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-all duration-150"
               >
                 Limpar Filtros
               </button>
@@ -397,7 +508,7 @@ export default function OrdensServico() {
 
       <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl overflow-x-auto w-full hidden md:block">
         <table className="w-full border-collapse text-left text-sm">
-          <thead className="bg-gray-50 dark:bg-zinc-800/50 border-b border-gray-200 dark:border-zinc-800">
+          <thead className="bg-gray-50 dark:bg-zinc-950/50 border-b border-gray-200 dark:border-zinc-800">
             <tr>
               <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Cliente</th>
               <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Descrição</th>
@@ -427,12 +538,12 @@ export default function OrdensServico() {
                         <div className="text-xs text-gray-400 dark:text-gray-500 font-normal">{formatShortId(os.id, 'OS')}</div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400 max-w-[240px] truncate" title={os.descricao}>
+                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400 max-w-[240px] truncate" title={os.descricao}>
                       {os.descricao}
                     </td>
                     <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{formatCurrency(os.valor)}</td>
                     <td className="px-6 py-4">{getStatusBadge(os.status)}</td>
-                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400">{formatDate(os.created_at)}</td>
+                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{formatDate(os.created_at)}</td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-3">
                         <button
@@ -572,14 +683,14 @@ export default function OrdensServico() {
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity" 
             onClick={() => setIsEditModalOpen(false)}
           />
-          <div className="bg-white dark:bg-zinc-955 rounded-2xl w-full max-w-lg shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-lg shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-zinc-800">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                 Editar Ordem de Serviço {osToEdit ? `(${formatShortId(osToEdit.id, 'OS')})` : ''}
               </h2>
               <button 
                 onClick={() => setIsEditModalOpen(false)} 
-                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-555 hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -588,7 +699,7 @@ export default function OrdensServico() {
             <form onSubmit={handleEditSubmit} className="flex flex-col flex-1">
               <div className="p-6 space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     Cliente
                   </label>
                   <input
@@ -600,7 +711,7 @@ export default function OrdensServico() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     Descrição do Problema
                   </label>
                   <textarea
@@ -613,7 +724,7 @@ export default function OrdensServico() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     Valor Estimado (R$)
                   </label>
                   <input
@@ -626,7 +737,7 @@ export default function OrdensServico() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     Status
                   </label>
                   <select
@@ -668,21 +779,21 @@ export default function OrdensServico() {
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity" 
             onClick={() => setIsDeleteDialogOpen(false)}
           />
-          <div className="bg-white dark:bg-zinc-955 rounded-2xl w-full max-w-md shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-md shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-zinc-800">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                 Confirmar Exclusão
               </h2>
               <button 
                 onClick={() => setIsDeleteDialogOpen(false)} 
-                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-555 hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="p-6">
-              <p className="text-sm text-gray-555 dark:text-gray-400">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
                 Tem certeza que deseja excluir a ordem de serviço {itemToDelete ? formatShortId(itemToDelete, 'OS') : ''}? Esta ação não poderá ser desfeita.
               </p>
             </div>
@@ -698,7 +809,7 @@ export default function OrdensServico() {
               <button
                 type="button"
                 onClick={handleDeleteConfirm}
-                className="px-4 py-2 text-sm font-semibold text-white bg-red-650 hover:bg-red-750 rounded-xl shadow-sm transition-all duration-200"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#f05451] hover:bg-[#d94846] rounded-xl shadow-sm transition-all duration-200"
               >
                 Excluir
               </button>

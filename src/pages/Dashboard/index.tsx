@@ -1,16 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Users, ClipboardList, AlertCircle, DollarSign, TrendingUp } from 'lucide-react';
+import { Users, ClipboardList, AlertCircle, DollarSign, TrendingUp, CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
+import { format, addMonths, subMonths, startOfMonth, endOfMonth } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 export default function Dashboard() {
-  const getCurrentMonthString = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    return `${year}-${month}`;
-  };
-
-  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthString());
+  const [selectedDate, setSelectedDate] = useState<Date>(startOfMonth(new Date()));
+  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+  const [navDate, setNavDate] = useState<Date>(startOfMonth(new Date()));
   const [dashboardData, setDashboardData] = useState({
     totalClientes: 0,
     totalOS: 0,
@@ -24,11 +21,8 @@ export default function Dashboard() {
     const fetchDashboardData = async () => {
       setIsLoading(true);
       try {
-        const [year, month] = selectedMonth.split('-');
-        const primeiroDia = `${year}-${month}-01T00:00:00.000Z`;
-        const lastDayDate = new Date(Number(year), Number(month), 0);
-        const lastDayString = String(lastDayDate.getDate()).padStart(2, '0');
-        const ultimoDia = `${year}-${month}-${lastDayString}T23:59:59.999Z`;
+        const primeiroDia = startOfMonth(selectedDate).toISOString();
+        const ultimoDia = endOfMonth(selectedDate).toISOString();
 
         const { count: countClientes } = await supabase
           .from('clientes')
@@ -73,11 +67,16 @@ export default function Dashboard() {
     };
 
     fetchDashboardData();
-  }, [selectedMonth]);
+  }, [selectedDate]);
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
   };
+
+  const months = [
+    'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+    'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
+  ];
 
   const cards = [
     {
@@ -102,7 +101,7 @@ export default function Dashboard() {
       bgColor: 'bg-orange-50 dark:bg-orange-500/10'
     },
     {
-      title: 'Faturamento Total',
+      title: 'Faturamento Mensal',
       value: isLoading ? null : formatCurrency(dashboardData.faturamentoTotal),
       icon: DollarSign,
       iconColor: 'text-emerald-600 dark:text-emerald-400',
@@ -121,21 +120,97 @@ export default function Dashboard() {
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             Painel de Controle
           </h1>
-          <p className="text-sm text-gray-550 dark:text-gray-400 mt-1">
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             Visão geral do sistema e ordens de serviço
           </p>
         </div>
 
-        <div>
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="bg-transparent border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white rounded-md px-3 py-1.5 outline-none focus:ring-[#f05451] focus:border-[#f05451]"
-          />
+        <div className="relative">
+          <button
+            onClick={() => {
+              setNavDate(selectedDate);
+              setIsMonthPickerOpen((prev) => !prev);
+            }}
+            className="flex items-center gap-2 px-3 py-2 bg-transparent border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white rounded-lg focus:ring-2 focus:ring-[#f05451] focus:border-[#f05451] outline-none text-sm cursor-pointer transition-all duration-150"
+          >
+            <CalendarIcon className="w-4 h-4 text-gray-400 shrink-0" />
+            <span className="capitalize">
+              {format(selectedDate, "MMMM 'de' yyyy", { locale: ptBR })}
+            </span>
+          </button>
+
+          {isMonthPickerOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setIsMonthPickerOpen(false)}
+              />
+              <div className="absolute right-0 mt-2 z-50 bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-2xl shadow-xl p-4 w-64 origin-top-right">
+                <div className="flex items-center justify-between mb-3">
+                  <button
+                    type="button"
+                    onClick={() => setNavDate((prev) => subMonths(prev, 12))}
+                    className="h-7 w-7 flex items-center justify-center rounded-md border border-gray-200 dark:border-zinc-700 bg-transparent hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors text-gray-600 dark:text-gray-400"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="text-sm font-semibold text-gray-900 dark:text-white">
+                    {navDate.getFullYear()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNavDate((prev) => addMonths(prev, 12))}
+                    className="h-7 w-7 flex items-center justify-center rounded-md border border-gray-200 dark:border-zinc-700 bg-transparent hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors text-gray-600 dark:text-gray-400"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  {months.map((monthName, idx) => {
+                    const isSelected =
+                      selectedDate.getMonth() === idx &&
+                      selectedDate.getFullYear() === navDate.getFullYear();
+                    return (
+                      <button
+                        key={monthName}
+                        type="button"
+                        onClick={() => {
+                          const newDate = new Date(navDate.getFullYear(), idx, 1);
+                          setSelectedDate(newDate);
+                          setIsMonthPickerOpen(false);
+                        }}
+                        className={`py-2 rounded-lg text-sm font-medium transition-colors ${isSelected
+                          ? 'bg-[#f05451] text-white'
+                          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-zinc-800'
+                          }`}
+                      >
+                        {monthName}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3 pt-3 border-t border-gray-100 dark:border-zinc-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const today = startOfMonth(new Date());
+                      setSelectedDate(today);
+                      setNavDate(today);
+                      setIsMonthPickerOpen(false);
+                    }}
+                    className="text-xs font-semibold text-[#f05451] hover:text-[#d94846] transition-colors"
+                  >
+                    Mês Atual
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import NovoClienteModal from '../../components/NovoClienteModal';
 import { supabase } from '../../supabaseClient';
 import { registerLog } from '../../utils/auditLogger';
 import { formatPhone } from '../../utils/phoneFormatter';
+import { formatOnlyLetters } from '../../utils/formatters';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '../../components/ui/pagination';
 
 interface Cliente {
@@ -221,10 +222,10 @@ export default function Clientes() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           Clientes
         </h1>
-        <p className="text-sm text-gray-550 dark:text-gray-400 mt-1">
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           Gerencie os clientes cadastrados no sistema
         </p>
       </div>
@@ -259,7 +260,7 @@ export default function Clientes() {
                   value={filterInput.nome}
                   onChange={(e) => setFilterInput({ ...filterInput, nome: e.target.value })}
                   placeholder="Nome do cliente"
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
                 />
               </div>
 
@@ -272,7 +273,7 @@ export default function Clientes() {
                   value={filterInput.email}
                   onChange={(e) => setFilterInput({ ...filterInput, email: e.target.value })}
                   placeholder="email@exemplo.com"
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
                 />
               </div>
 
@@ -285,7 +286,7 @@ export default function Clientes() {
                   value={filterInput.telefone}
                   onChange={(e) => setFilterInput({ ...filterInput, telefone: e.target.value })}
                   placeholder="Telefone"
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
                 />
               </div>
 
@@ -298,7 +299,7 @@ export default function Clientes() {
                   value={filterInput.cidade}
                   onChange={(e) => setFilterInput({ ...filterInput, cidade: e.target.value })}
                   placeholder="Cidade"
-                  className="bg-white dark:bg-zinc-955 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-white focus:ring-[#f05451] focus:border-[#f05451] rounded-lg px-3 py-2 w-full outline-none"
                 />
               </div>
             </div>
@@ -322,7 +323,7 @@ export default function Clientes() {
       </div>
       <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl overflow-x-auto w-full hidden md:block">
         <table className="w-full border-collapse text-left text-sm">
-          <thead className="bg-gray-50 dark:bg-zinc-800/50 border-b border-gray-200 dark:border-zinc-800">
+          <thead className="bg-gray-50 dark:bg-zinc-950/50 border-b border-gray-200 dark:border-zinc-800">
             <tr>
               <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Nome</th>
               <th className="px-6 py-3.5 font-semibold text-gray-500 dark:text-gray-400">Contato</th>
@@ -352,16 +353,16 @@ export default function Clientes() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="text-gray-900 dark:text-zinc-200">{cliente.email}</div>
+                      <div className="text-gray-900 dark:text-gray-200">{cliente.email}</div>
                       <div className="text-xs text-gray-400 dark:text-gray-500">{cliente.telefone}</div>
                     </td>
-                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400 max-w-[280px] truncate" title={cliente.endereco}>
+                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400 max-w-[280px] truncate" title={cliente.endereco}>
                       <div className="flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                         <span className="truncate">{cliente.endereco}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-555 dark:text-gray-400">{formatDate(cliente.created_at)}</td>
+                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">{formatDate(cliente.created_at)}</td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-3">
                         <button
@@ -500,14 +501,14 @@ export default function Clientes() {
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity" 
             onClick={() => setIsEditModalOpen(false)}
           />
-          <div className="bg-white dark:bg-zinc-955 rounded-2xl w-full max-w-lg shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-lg shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-zinc-800">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                 Editar Cliente {clienteToEdit ? `(${formatShortId(clienteToEdit.id, 'CLI')})` : ''}
               </h2>
               <button 
                 onClick={() => setIsEditModalOpen(false)} 
-                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-550 hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -516,7 +517,7 @@ export default function Clientes() {
             <form onSubmit={handleEditSubmit} className="flex flex-col flex-1">
               <div className="p-6 space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     Nome Completo
                   </label>
                   <input
@@ -529,7 +530,7 @@ export default function Clientes() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     E-mail
                   </label>
                   <input
@@ -542,7 +543,7 @@ export default function Clientes() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     Telefone
                   </label>
                   <input
@@ -556,7 +557,7 @@ export default function Clientes() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-555 dark:text-gray-400 mb-1.5">
+                  <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     Endereço Completo
                   </label>
                   <input
@@ -595,21 +596,21 @@ export default function Clientes() {
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity" 
             onClick={() => setIsDeleteDialogOpen(false)}
           />
-          <div className="bg-white dark:bg-zinc-955 rounded-2xl w-full max-w-md shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-md shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-zinc-800">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                 Confirmar Exclusão
               </h2>
               <button 
                 onClick={() => setIsDeleteDialogOpen(false)} 
-                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-555 hover:text-gray-900 dark:hover:text-white transition-colors"
+                className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-900 text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="p-6">
-              <p className="text-sm text-gray-550 dark:text-gray-400">
+              <p className="text-sm text-gray-500 dark:text-gray-400">
                 Tem certeza que deseja excluir o cliente {itemToDelete ? formatShortId(itemToDelete, 'CLI') : ''}? Esta ação não poderá ser desfeita.
               </p>
             </div>
@@ -625,7 +626,7 @@ export default function Clientes() {
               <button
                 type="button"
                 onClick={handleDeleteConfirm}
-                className="px-4 py-2 text-sm font-semibold text-white bg-red-650 hover:bg-red-750 rounded-xl shadow-sm transition-all duration-200"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#f05451] hover:bg-[#d94846] rounded-xl shadow-sm transition-all duration-200"
               >
                 Excluir
               </button>

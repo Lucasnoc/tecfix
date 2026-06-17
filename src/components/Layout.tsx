@@ -11,7 +11,7 @@ import {
   Settings,
   LucideIcon
 } from 'lucide-react';
-import logo2 from '../assets/logo2.png';
+import logo2 from '../assets/logo3.png';
 import { supabase } from '../supabaseClient';
 
 interface MenuItem {
@@ -74,7 +74,8 @@ export default function Layout({ children, activeItem, onActiveItemChange }: Lay
       >
         <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-black/5">
           <div className="flex items-center gap-3 px-2 shrink-0">
-            <img src={logo2} alt="TecFix" className="w-24 h-24 object-contain" />
+            <img src={logo2} alt="TecFix" className="w-18 h-18 object-contain" />
+            <span className="text-white font-bold text-2xl">TecFix</span>
           </div>
           <button
             onClick={() => setIsMobileOpen(false)}
@@ -125,7 +126,7 @@ export default function Layout({ children, activeItem, onActiveItemChange }: Lay
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 md:pl-64 bg-gray-50 dark:bg-zinc-955 min-h-screen w-full transition-colors duration-200">
+      <div className="flex-1 flex flex-col min-w-0 md:pl-64 bg-gray-50 dark:bg-zinc-950 min-h-screen w-full transition-colors duration-200">
         <header className="h-16 flex items-center px-6 bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 md:hidden">
           <button
             onClick={() => setIsMobileOpen(true)}

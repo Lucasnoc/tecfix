@@ -131,7 +131,7 @@ export default function NovoClienteModal({ isOpen, onClose, onSubmit }: NovoClie
       />
       <form 
         onSubmit={handleSave}
-        className="bg-white dark:bg-zinc-955 rounded-2xl w-full max-w-lg shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col"
+        className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-lg shadow-xl z-10 border border-gray-200 dark:border-zinc-800 overflow-hidden transform transition-all duration-300 scale-100 flex flex-col"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-zinc-800">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">
