@@ -4,9 +4,6 @@ O **TecFix** é uma plataforma web responsiva desenvolvida para simplificar e mo
 
 Este projeto foi construído com foco em **escalabilidade**, utilizando boas práticas de desenvolvimento como *Server-Side Filtering*, interface *Mobile-First* e segurança a nível de banco de dados (Row Level Security).
 
-Link do projeto na Vercel: https://tecfix.vercel.app/
-
-Acesso para testes - e-mail: admin@tecfix.com.br senha: Tecfix@1234
 ---
 
 ## ✨ Principais Funcionalidades e Telas
