@@ -4,6 +4,9 @@ O **TecFix** é uma plataforma web responsiva desenvolvida para simplificar e mo
 
 Este projeto foi construído com foco em **escalabilidade**, utilizando boas práticas de desenvolvimento como *Server-Side Filtering*, interface *Mobile-First* e segurança a nível de banco de dados (Row Level Security).
 
+Obs: Projeto realizado para um desafio técnico rápido.  
+O projeto na vercel foi excluido.
+
 ---
 
 ## ✨ Principais Funcionalidades e Telas
